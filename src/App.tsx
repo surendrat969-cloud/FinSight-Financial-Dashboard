@@ -98,9 +98,9 @@ export default function App() {
       case 'transactions':
         return <TransactionAnalyticsPage />;
       case 'categories':
-        return <CategorySpendingPage />;
+        return <CategorySpendingPage data={filteredData} rangeLabel={rangeLabel} />;
       case 'performance':
-        return <PerformancePage data={filteredData} />;
+        return <PerformancePage data={filteredData} rangeLabel={rangeLabel} />;
       case 'docs':
         return <DocumentationPage />;
     }
@@ -204,9 +204,14 @@ export default function App() {
               <Menu className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-lg font-extrabold text-slate-900 leading-tight truncate">
-                {currentMeta.title}
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-extrabold text-slate-900 leading-tight truncate">
+                  {currentMeta.title}
+                </h1>
+                <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-50 text-brand-700 border border-sky-200">
+                  Demo Data
+                </span>
+              </div>
               <p className="text-xs text-slate-500 truncate hidden sm:block">
                 {currentMeta.subtitle}
               </p>

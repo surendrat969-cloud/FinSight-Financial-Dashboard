@@ -74,13 +74,24 @@ export const REVENUE_CHANNELS: RevenueChannel[] = [
   { channel: 'Advisory Services', value: 727000, growth: 9.4, color: '#64748B' },
 ];
 
-export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
-  { category: 'Payroll & Benefits', amount: 1754000, budget: 1800000, color: '#0F172A' },
-  { category: 'Operations & Admin', amount: 929000, budget: 900000, color: '#1E3A8A' },
-  { category: 'Marketing & Growth', amount: 784000, budget: 820000, color: '#2563EB' },
-  { category: 'Cost of Goods (COGS)', amount: 662000, budget: 680000, color: '#0EA5E9' },
-  { category: 'Cloud & Infrastructure', amount: 347000, budget: 360000, color: '#38BDF8' },
-];
+export function computeExpenseCategories(data: MonthlyMetric[]): ExpenseCategory[] {
+  const scale = data.length / MONTHLY_METRICS.length;
+  const payroll = data.reduce((s, d) => s + d.payroll, 0);
+  const ops = data.reduce((s, d) => s + d.operatingCost, 0);
+  const marketing = data.reduce((s, d) => s + d.marketing, 0);
+  const cogs = data.reduce((s, d) => s + d.cogs, 0);
+  const cloud = data.reduce((s, d) => s + d.cloud, 0);
+
+  return [
+    { category: 'Payroll & Benefits', amount: payroll, budget: Math.round(1800000 * scale), color: '#0F172A' },
+    { category: 'Operations & Admin', amount: ops, budget: Math.round(900000 * scale), color: '#1E3A8A' },
+    { category: 'Marketing & Growth', amount: marketing, budget: Math.round(820000 * scale), color: '#2563EB' },
+    { category: 'Cost of Goods (COGS)', amount: cogs, budget: Math.round(680000 * scale), color: '#0EA5E9' },
+    { category: 'Cloud & Infrastructure', amount: cloud, budget: Math.round(360000 * scale), color: '#38BDF8' },
+  ];
+}
+
+export const EXPENSE_CATEGORIES: ExpenseCategory[] = computeExpenseCategories(MONTHLY_METRICS);
 
 export const SAMPLE_LEDGER: LedgerTransaction[] = [
   { id: 'FS-9012', date: '2026-12-29', entity: 'Northstar Systems (Sample)', category: 'Enterprise Licenses', type: 'Revenue', channel: 'Wire Transfer', amount: 145000, status: 'Settled' },

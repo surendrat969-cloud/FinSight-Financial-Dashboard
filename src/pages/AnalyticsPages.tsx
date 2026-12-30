@@ -28,8 +28,8 @@ import {
 } from 'recharts';
 import { KpiCard } from '../components/KpiCard';
 import {
-  EXPENSE_CATEGORIES,
   REVENUE_CHANNELS,
+  computeExpenseCategories,
   exportCsvReport,
   formatCurrency,
   type MonthlyMetric,
@@ -44,9 +44,14 @@ export const OverviewPage: React.FC<Props> = ({ data, rangeLabel }) => {
   const totalRevenue = data.reduce((s, d) => s + d.revenue, 0);
   const totalExpenses = data.reduce((s, d) => s + d.expenses, 0);
   const netProfit = totalRevenue - totalExpenses;
-  const margin = totalRevenue ? ((netProfit / totalRevenue) * 100).toFixed(1) : '0.0';
+  const marginNum = totalRevenue ? (netProfit / totalRevenue) * 100 : 0;
+  const margin = marginNum.toFixed(1);
+  const expenseRatio = totalRevenue ? ((totalExpenses / totalRevenue) * 100).toFixed(1) : '0.0';
+  const marginVsTarget = marginNum - 35.0;
   const prevRev = data.reduce((s, d) => s + d.prevRevenue, 0);
   const revGrowth = prevRev ? (((totalRevenue - prevRev) / prevRev) * 100).toFixed(1) : '0.0';
+  const expenseCategories = computeExpenseCategories(data);
+  const profitTargetDelta = ((netProfit / (totalRevenue * 0.35) - 1) * 100).toFixed(1);
 
   return (
     <div className="space-y-6">
@@ -54,32 +59,32 @@ export const OverviewPage: React.FC<Props> = ({ data, rangeLabel }) => {
         <KpiCard
           label="Total Revenue"
           value={formatCurrency(totalRevenue, true)}
-          delta={`+${revGrowth}%`}
-          positive
-          subtext={`vs prior ${rangeLabel}`}
+          delta={`${Number(revGrowth) >= 0 ? '+' : ''}${revGrowth}%`}
+          positive={Number(revGrowth) >= 0}
+          subtext={`vs prior ${data.length}M`}
           icon={DollarSign}
         />
         <KpiCard
           label="Total Expenses"
           value={formatCurrency(totalExpenses, true)}
-          delta="62.1% ratio"
-          positive={false}
-          subtext={`${rangeLabel} operating spend`}
+          delta={`${expenseRatio}% ratio`}
+          positive={Number(expenseRatio) <= 65}
+          subtext="of gross revenue"
           icon={TrendingDown}
         />
         <KpiCard
           label="Net Profit"
           value={formatCurrency(netProfit, true)}
-          delta="+21.4%"
-          positive
-          subtext={`after all costs (${rangeLabel})`}
+          delta={`${Number(profitTargetDelta) >= 0 ? '+' : ''}${profitTargetDelta}%`}
+          positive={Number(profitTargetDelta) >= 0}
+          subtext="vs 35% margin goal"
           icon={Wallet}
         />
         <KpiCard
           label="Profit Margin"
           value={`${margin}%`}
-          delta="+2.9 pts"
-          positive
+          delta={`${marginVsTarget >= 0 ? '+' : ''}${marginVsTarget.toFixed(1)} pts`}
+          positive={marginVsTarget >= 0}
           subtext="target 35.0%"
           icon={Percent}
         />
@@ -143,12 +148,12 @@ export const OverviewPage: React.FC<Props> = ({ data, rangeLabel }) => {
         {/* Expense Breakdown Donut */}
         <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col">
           <h2 className="text-base font-bold text-slate-900">Expense Breakdown</h2>
-          <p className="text-xs text-slate-500 mb-3">Annual cost allocation (sample FY26)</p>
+          <p className="text-xs text-slate-500 mb-3">Cost allocation ({rangeLabel}, demo)</p>
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
-                  data={EXPENSE_CATEGORIES}
+                  data={expenseCategories}
                   dataKey="amount"
                   nameKey="category"
                   innerRadius={52}
@@ -156,7 +161,7 @@ export const OverviewPage: React.FC<Props> = ({ data, rangeLabel }) => {
                   paddingAngle={2}
                   isAnimationActive={false}
                 >
-                  {EXPENSE_CATEGORIES.map((c) => (
+                  {expenseCategories.map((c) => (
                     <Cell key={c.category} fill={c.color} />
                   ))}
                 </Pie>
@@ -165,7 +170,7 @@ export const OverviewPage: React.FC<Props> = ({ data, rangeLabel }) => {
             </ResponsiveContainer>
           </div>
           <div className="mt-2 space-y-2 text-xs">
-            {EXPENSE_CATEGORIES.map((c) => (
+            {expenseCategories.map((c) => (
               <div key={c.category} className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-slate-600 truncate">
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: c.color }} />
@@ -206,15 +211,19 @@ export const OverviewPage: React.FC<Props> = ({ data, rangeLabel }) => {
 
 export const RevenuePage: React.FC<Props> = ({ data, rangeLabel }) => {
   const totalRev = data.reduce((s, d) => s + d.revenue, 0);
+  const prevRev = data.reduce((s, d) => s + d.prevRevenue, 0);
+  const yoyGrowth = prevRev ? (((totalRev - prevRev) / prevRev) * 100).toFixed(1) : '0.0';
   const totalOrders = data.reduce((s, d) => s + d.orders, 0);
   const avgOrder = totalOrders ? Math.round(totalRev / totalOrders) : 0;
+  const dealVsTarget = (((avgOrder - 6500) / 6500) * 100).toFixed(1);
+  const channelScale = data.length / 12;
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <KpiCard label="Gross Revenue" value={formatCurrency(totalRev, true)} delta="+18.2%" positive subtext={rangeLabel} icon={TrendingUp} />
-        <KpiCard label="Total Orders / Invoices" value={totalOrders.toLocaleString('en-IN')} delta="+14.6%" positive subtext={rangeLabel} icon={Activity} />
-        <KpiCard label="Average Deal Value" value={formatCurrency(avgOrder)} delta="+6.3%" positive subtext="blended ticket size" icon={DollarSign} />
+        <KpiCard label="Gross Revenue" value={formatCurrency(totalRev, true)} delta={`${Number(yoyGrowth) >= 0 ? '+' : ''}${yoyGrowth}%`} positive={Number(yoyGrowth) >= 0} subtext={`vs prior ${data.length}M`} icon={TrendingUp} />
+        <KpiCard label="Total Orders / Invoices" value={totalOrders.toLocaleString('en-IN')} delta={`${Math.round(totalOrders / data.length)} / mo`} positive subtext={rangeLabel} icon={Activity} />
+        <KpiCard label="Average Deal Value" value={formatCurrency(avgOrder)} delta={`${Number(dealVsTarget) >= 0 ? '+' : ''}${dealVsTarget}%`} positive={Number(dealVsTarget) >= 0} subtext="vs ₹6,500 target" icon={DollarSign} />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
@@ -239,16 +248,17 @@ export const RevenuePage: React.FC<Props> = ({ data, rangeLabel }) => {
         <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
           <div>
             <h2 className="text-base font-bold text-slate-900">Revenue by Channel</h2>
-            <p className="text-xs text-slate-500">Full-year product mix (sample)</p>
+            <p className="text-xs text-slate-500">Scaled product mix ({rangeLabel}, demo)</p>
           </div>
           {REVENUE_CHANNELS.map((ch) => {
             const totalAll = REVENUE_CHANNELS.reduce((s, r) => s + r.value, 0);
             const pct = Math.round((ch.value / totalAll) * 100);
+            const scaledVal = Math.round(ch.value * channelScale);
             return (
               <div key={ch.channel} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-800">{ch.channel}</span>
-                  <span className="font-mono font-bold text-slate-900">{formatCurrency(ch.value, true)}</span>
+                  <span className="font-mono font-bold text-slate-900">{formatCurrency(scaledVal, true)}</span>
                 </div>
                 <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
                   <div className="h-full rounded-full" style={{ width: `${pct}%`, background: ch.color }} />
@@ -268,15 +278,20 @@ export const RevenuePage: React.FC<Props> = ({ data, rangeLabel }) => {
 
 export const ExpensesPage: React.FC<Props> = ({ data, rangeLabel }) => {
   const totalExp = data.reduce((s, d) => s + d.expenses, 0);
+  const totalRev = data.reduce((s, d) => s + d.revenue, 0);
   const payrollSum = data.reduce((s, d) => s + d.payroll, 0);
   const marketingSum = data.reduce((s, d) => s + d.marketing, 0);
+  const expenseCategories = computeExpenseCategories(data);
+  const payrollShare = totalExp ? Math.round((payrollSum / totalExp) * 100) : 0;
+  const marketingShare = totalExp ? ((marketingSum / totalExp) * 100).toFixed(1) : '0.0';
+  const expRatio = totalRev ? ((totalExp / totalRev) * 100).toFixed(1) : '0.0';
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <KpiCard label="Total Operating Spend" value={formatCurrency(totalExp, true)} delta="+4.1%" positive={false} subtext={rangeLabel} icon={TrendingDown} />
-        <KpiCard label="Payroll & Benefits" value={formatCurrency(payrollSum, true)} delta="39% of spend" positive subtext="within budget" icon={Wallet} />
-        <KpiCard label="Marketing Investment" value={formatCurrency(marketingSum, true)} delta="17.5% of spend" positive subtext="ROI positive" icon={Activity} />
+        <KpiCard label="Total Operating Spend" value={formatCurrency(totalExp, true)} delta={`${expRatio}% of rev`} positive={Number(expRatio) <= 65} subtext={rangeLabel} icon={TrendingDown} />
+        <KpiCard label="Payroll & Benefits" value={formatCurrency(payrollSum, true)} delta={`${payrollShare}% of spend`} positive subtext="within budget" icon={Wallet} />
+        <KpiCard label="Marketing Investment" value={formatCurrency(marketingSum, true)} delta={`${marketingShare}% of spend`} positive subtext="growth allocation" icon={Activity} />
       </div>
 
       <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
@@ -301,7 +316,7 @@ export const ExpensesPage: React.FC<Props> = ({ data, rangeLabel }) => {
       </div>
 
       <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-        <h2 className="text-base font-bold text-slate-900 mb-4">Annual Budget vs. Actual Spend</h2>
+        <h2 className="text-base font-bold text-slate-900 mb-4">Budget vs. Actual Spend ({rangeLabel})</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead>
@@ -314,7 +329,7 @@ export const ExpensesPage: React.FC<Props> = ({ data, rangeLabel }) => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {EXPENSE_CATEGORIES.map((c) => {
+              {expenseCategories.map((c) => {
                 const variance = c.amount - c.budget;
                 const pct = Math.min(115, Math.round((c.amount / c.budget) * 100));
                 const over = variance > 0;
